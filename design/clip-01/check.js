@@ -1,0 +1,3 @@
+const fs=require('fs');const s=fs.readFileSync('build/rig.js','utf8')+fs.readFileSync('stage.js','utf8')+';globalThis.X={FRAMES,LANDS,MARKS,ix,bones,FALL,T}';(0,eval)(s);
+const d=x=>(x*180/Math.PI).toFixed(0).padStart(4),q=+process.argv[2]||9;console.log('lands',JSON.stringify(X.LANDS),JSON.stringify(X.MARKS));
+for(let i=0;i<X.FRAMES.length;i+=q){const f=X.FRAMES[i];console.log(f.t.toFixed(2),'fist',f.fist.map(v=>v.toFixed(0)).join(),'head',f.head.map(v=>v.toFixed(0)).join(),'|',['shin','thigh','hips','chest','head','hair','thigh2','shin2','foot','upperL','foreL','handL','upperR','foreR','handR'].map(n=>d(f.b[X.ix[n]].f)).join(' '),'| s',f.b[X.ix.shin].s.toFixed(2),f.b[X.ix.upperL].s.toFixed(2))}
