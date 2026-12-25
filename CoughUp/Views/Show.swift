@@ -18,6 +18,12 @@ final class Show {
     private(set) var bill = [Double](repeating: 0, count: 8)
     private(set) var list = 0.0
     private(set) var settled = 0.0
+    /// What the last button says.
+    private(set) var goodbye = ""
+    private(set) var peek = Frame.Peek()
+    /// How far the screen's been knocked down.
+    private(set) var thud = 0.0
+    private(set) var isQuiet = false
     private(set) var touch: Demo.Touch?
 
     let isDemo: Bool
@@ -25,6 +31,8 @@ final class Show {
     @ObservationIgnored private var clock = 0.0
     @ObservationIgnored private var ticker: Ticker?
     @ObservationIgnored private let hands = Hands()
+    /// Only made once it's needed: it opens every sound.
+    @ObservationIgnored private lazy var noise = Noise()
     /// Where the finger was when he was picked up.
     @ObservationIgnored private var from = Vec(0, 0)
 
@@ -44,6 +52,7 @@ final class Show {
             stage.beats = []
             clock = stage.time
         }
+        isQuiet = Noise.isQuiet
         frame = stage.frame
         reason = stage.reason
     }
@@ -52,6 +61,8 @@ final class Show {
 
     func open() { act { $0.open() } }
     func leave() { act { $0.leave() } }
+    func letGo() { act { $0.letGo() } }
+    func skip() { act { $0.skip() } }
     func shake() { act { $0.shake() } }
     func letOff() { act { $0.letOff() } }
     func markPaid() { act { $0.markPaid() } }
@@ -69,6 +80,11 @@ final class Show {
         }
     }
 
+    func hush() {
+        Noise.isQuiet.toggle()
+        isQuiet = Noise.isQuiet
+    }
+
     func release() { act { $0.release() } }
 
     private func act(_ change: (inout Stage) -> Void) {
@@ -84,6 +100,7 @@ final class Show {
         if ticker == nil { ticker = Ticker { [weak self] step in self?.advance(by: step) } }
         ticker?.start()
         hands.prepare()
+        _ = noise
     }
 
     func stop() { ticker?.stop() }
@@ -109,9 +126,11 @@ final class Show {
     private func publish() {
         for beat in stage.beats {
             hands.feel(beat)
+            noise.play(beat)
             if case .land(let item) = beat {
                 AccessibilityNotification.Announcement("Josh paid \(item.price) dollars for the \(item.name.lowercased()). \(stage.owed) to go.").post()
             }
+            if beat == .crash { AccessibilityNotification.Announcement("You dropped him on his head. He's fine. You kept his shoe.").post() }
         }
         stage.beats = []
         let next = stage.frame
@@ -123,6 +142,9 @@ final class Show {
         if stage.isSettled != isSettled { isSettled = stage.isSettled }
         if next.bill != bill { bill = next.bill }
         if next.settled != settled { settled = next.settled }
+        if next.goodbye != goodbye { goodbye = next.goodbye }
+        if next.peek != peek { peek = next.peek }
+        if next.thud != thud { thud = next.thud }
         if next.home[5] != list { list = next.home[5] }
         let touch = isDemo ? Demo.touch(at: clock, fist: next.fist) : nil
         if touch != self.touch { self.touch = touch }

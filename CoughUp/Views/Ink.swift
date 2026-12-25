@@ -101,6 +101,35 @@ struct NoteMark: View {
     }
 }
 
+/// A puff of dust. The points are a cloud 68 across, round its middle.
+struct Cloud: Shape {
+    func path(in rect: CGRect) -> Path {
+        let p = dots([(-30, 10), (-44, 8), (-44, -10), (-30, -12), (-30, -26), (-12, -32), (-4, -22), (6, -34), (26, -28), (24, -14),
+                      (40, -14), (42, 6), (28, 9), (24, 20), (8, 22), (2, 14), (-6, 24), (-26, 22), (-30, 10)], in: rect)
+        var path = Path()
+        path.move(to: p[0])
+        for index in stride(from: 1, to: p.count, by: 3) { path.addCurve(to: p[index + 2], control1: p[index], control2: p[index + 1]) }
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct Curl: Shape {
+    func path(in rect: CGRect) -> Path {
+        let p = dots([(-14, -6), (-6, -14), (6, -10), (4, -2), (8, 4), (16, 0), (20, -4), (17, -9), (-20, 4), (-14, 8), (-8, 6), (-8, 1)], in: rect)
+        var path = Path()
+        for index in stride(from: 0, to: p.count, by: 4) {
+            path.move(to: p[index])
+            path.addCurve(to: p[index + 3], control1: p[index + 1], control2: p[index + 2])
+        }
+        return path
+    }
+}
+
+private func dots(_ points: [(Double, Double)], in rect: CGRect) -> [CGPoint] {
+    points.map { CGPoint(x: rect.midX + $0.0 * rect.width / 68, y: rect.midY + $0.1 * rect.width / 68) }
+}
+
 struct Chevron: Shape {
     var isBack = true
 

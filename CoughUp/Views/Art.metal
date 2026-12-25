@@ -28,6 +28,10 @@ struct Page {
     float spare;
 };
 
+struct Squash {
+    float4 towards;         // the point he's squashed towards, and by how much across and down
+};
+
 struct Bit {
     float4 place;           // where its middle is, how it's turned, how squashed it is
     float4 shape;           // how wide and tall, and how far its foot is from its middle
@@ -55,7 +59,8 @@ static float4 onScreen(float2 p, constant Page &page) {
 vertex Speck netVertex(uint index [[vertex_id]],
                        const device NetPoint *net [[buffer(0)]],
                        constant NetBone *bones [[buffer(1)]],
-                       constant Page &page [[buffer(2)]]) {
+                       constant Page &page [[buffer(2)]],
+                       constant Squash &squash [[buffer(3)]]) {
     NetPoint point = net[index];
     float2 rest = float2(point.rest);
     float4 on = float4(point.on), share = float4(point.share);
@@ -77,6 +82,7 @@ vertex Speck netVertex(uint index [[vertex_id]],
 
     Speck out;
     out.page = turned(spot, turn) + float2(move.x * turn.x - move.y * turn.y, move.x * turn.y + move.y * turn.x);
+    out.page = squash.towards.xy + (out.page - squash.towards.xy) * squash.towards.zw;
     out.position = onScreen(out.page, page);
     out.art = float2(point.art);
     out.arm = arm;

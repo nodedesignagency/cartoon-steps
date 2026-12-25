@@ -33,7 +33,7 @@ struct JoshView: UIViewRepresentable {
 /// Draws a frame with Metal. What it does to each point is in Art.metal.
 @MainActor
 final class Puppeteer: NSObject, MTKViewDelegate {
-    // These four are laid out as they are in Art.metal.
+    // These are laid out as they are in Art.metal.
     private struct Bone { var root: SIMD4<Float>, home: SIMD4<Float> }
     private struct Bit { var place: SIMD4<Float>, shape: SIMD4<Float> }
     private struct Page {
@@ -41,12 +41,16 @@ final class Puppeteer: NSObject, MTKViewDelegate {
         var scale: Float, cover: Float, beat: Float, boil: Float, opacity: Float, spare: Float = 0
     }
 
-    private struct Net { let points: MTLBuffer, triangles: MTLBuffer, count: Int }
+    private struct Net {
+        let points: MTLBuffer, triangles: MTLBuffer, count: Int
+        /// Where each bone was when he was drawn, and which way it pointed.
+        let home: [SIMD4<Float>]
+    }
 
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private let netPipeline: MTLRenderPipelineState, bitPipeline: MTLRenderPipelineState
-    private let legs: Net, top: Net
+    private let nets: [Frame.Figure.Net: Net]
     private let art: [String: MTLTexture]
 
     private var frame = Frame()
@@ -83,7 +87,7 @@ final class Puppeteer: NSObject, MTKViewDelegate {
         self.netPipeline = netPipeline
         self.bitPipeline = bitPipeline
         self.art = art
-        (legs, top) = nets
+        self.nets = nets
         super.init()
     }
 
@@ -100,26 +104,24 @@ final class Puppeteer: NSObject, MTKViewDelegate {
         guard let fit, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let buffer = queue.makeCommandBuffer(), let pen = buffer.makeRenderCommandEncoder(descriptor: pass)
         else { return }
-        if frame.presence > 0, !frame.joints.isEmpty {
-            for piece in frame.pockets { draw(piece, with: pen, fit) }
-            draw(legs, frame.isPizzaIn ? "legs-full" : "legs-empty", with: pen, fit)
-            draw(top, "top-\(frame.face.rawValue)", with: pen, fit)
-            for piece in frame.pieces { draw(piece, with: pen, fit) }
-        }
+        for piece in frame.pockets { draw(piece, with: pen, fit) }
+        for figure in frame.figures { draw(figure, with: pen, fit) }
+        for piece in frame.pieces { draw(piece, with: pen, fit) }
         pen.endEncoding()
         buffer.present(drawable)
         buffer.commit()
     }
 
-    private func draw(_ net: Net, _ name: String, with pen: MTLRenderCommandEncoder, _ fit: Fit) {
-        guard let picture = art[name] else { return }
-        let turned = zip(bones, frame.joints).map { bone, joint in
-            Bone(root: SIMD4(Float(joint.root.x), Float(joint.root.y), Float(joint.turn), Float(joint.stretch)),
-                 home: SIMD4(Float(bone.from.x), Float(bone.from.y), Float(bone.along.x), Float(bone.along.y)))
+    private func draw(_ figure: Frame.Figure, with pen: MTLRenderCommandEncoder, _ fit: Fit) {
+        guard let net = nets[figure.net], let picture = art[figure.art], figure.joints.count == net.home.count else { return }
+        let turned = zip(net.home, figure.joints).map { home, joint in
+            Bone(root: SIMD4(Float(joint.root.x), Float(joint.root.y), Float(joint.turn), Float(joint.stretch)), home: home)
         }
+        var squash = SIMD4(Float(figure.pivot.x), Float(figure.pivot.y), Float(figure.size.x), Float(figure.size.y))
         pen.setRenderPipelineState(netPipeline)
         pen.setVertexBuffer(net.points, offset: 0, index: 0)
         pen.setVertexBytes(turned, length: MemoryLayout<Bone>.stride * turned.count, index: 1)
+        pen.setVertexBytes(&squash, length: MemoryLayout<SIMD4<Float>>.stride, index: 3)
         set(page(picture, fit, boil: 2.6, opacity: 1), picture, on: pen)
         pen.drawIndexedPrimitives(type: .triangle, indexCount: net.count, indexType: .uint16, indexBuffer: net.triangles, indexBufferOffset: 0)
     }
@@ -159,31 +161,33 @@ final class Puppeteer: NSObject, MTKViewDelegate {
 
     // MARK: What it's drawn from
 
-    /// josh.net, which tools/art/export.py writes: for his legs, then for the rest of him, how many points and
-    /// corners there are, the points, twelve numbers each, and the corners.
-    private static func nets(_ device: MTLDevice) -> (Net, Net)? {
+    /// josh.net, which tools/art/export.py writes. For each net: how many points, corners and bones there are, then the
+    /// bones, four numbers each, the points, twelve each, and the corners.
+    private static func nets(_ device: MTLDevice) -> [Frame.Figure.Net: Net]? {
         guard let url = Bundle.main.url(forResource: "josh", withExtension: "net"), let data = try? Data(contentsOf: url) else { return nil }
-        return data.withUnsafeBytes { raw -> (Net, Net)? in
-            var place = 0
-            func net() -> Net? {
-                guard place + 8 <= raw.count, let start = raw.baseAddress else { return nil }
-                let points = Int(raw.loadUnaligned(fromByteOffset: place, as: UInt32.self)) * 48
-                let corners = Int(raw.loadUnaligned(fromByteOffset: place + 4, as: UInt32.self))
-                let from = place + 8
-                guard points > 0, corners > 0, from + points + corners * 2 <= raw.count,
-                      let pointBuffer = device.makeBuffer(bytes: start + from, length: points, options: .storageModeShared),
-                      let cornerBuffer = device.makeBuffer(bytes: start + from + points, length: corners * 2, options: .storageModeShared)
+        return data.withUnsafeBytes { raw -> [Frame.Figure.Net: Net]? in
+            guard let start = raw.baseAddress else { return nil }
+            var nets: [Frame.Figure.Net: Net] = [:], place = 0
+            // They're in the file in this order.
+            for name in Frame.Figure.Net.allCases {
+                guard place + 12 <= raw.count else { return nil }
+                let counts = (0..<3).map { Int(raw.loadUnaligned(fromByteOffset: place + $0 * 4, as: UInt32.self)) }
+                let bones = place + 12, points = bones + counts[2] * 16, corners = points + counts[0] * 48, end = corners + counts[1] * 2
+                guard counts.allSatisfy({ $0 > 0 }), end <= raw.count,
+                      let pointBuffer = device.makeBuffer(bytes: start + points, length: counts[0] * 48, options: .storageModeShared),
+                      let cornerBuffer = device.makeBuffer(bytes: start + corners, length: counts[1] * 2, options: .storageModeShared)
                 else { return nil }
-                place = (from + points + corners * 2 + 3) / 4 * 4
-                return Net(points: pointBuffer, triangles: cornerBuffer, count: corners)
+                let home = (0..<counts[2]).map { raw.loadUnaligned(fromByteOffset: bones + $0 * 16, as: SIMD4<Float>.self) }
+                nets[name] = Net(points: pointBuffer, triangles: cornerBuffer, count: counts[1], home: home)
+                place = (end + 3) / 4 * 4
             }
-            guard let legs = net(), let top = net() else { return nil }
-            return (legs, top)
+            return nets
         }
     }
 
     private static func pictures(_ device: MTLDevice, _ queue: MTLCommandQueue) -> [String: MTLTexture]? {
-        let names = ["legs-full", "legs-empty", "top-calm", "top-shock", "top-blink", "ticket", "pizza", "taxi", "coin-a", "coin-b"]
+        let names = ["legs-full", "legs-empty", "legs-dropped", "hand", "top-calm", "top-shock", "top-blink",
+                     "heap", "up", "up-blink", "up-hand", "ticket", "pizza", "taxi", "coin-a", "coin-b"]
         guard let buffer = queue.makeCommandBuffer(), let shrink = buffer.makeBlitCommandEncoder() else { return nil }
         var art: [String: MTLTexture] = [:]
         for name in names {

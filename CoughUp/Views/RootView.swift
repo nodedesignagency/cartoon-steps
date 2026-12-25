@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The whole app: a list of who owes you, and Josh.
 ///
-/// Tap him and he drops in from the top. Drag him about, or press the button, until he's paid.
+/// Tap him and he drops in from the top. Drag him about, or press the button, until he's paid. Then let him go.
 struct RootView: View {
     @State private var show: Show
     @Environment(\.scenePhase) private var scenePhase
@@ -17,11 +17,15 @@ struct RootView: View {
             let insets = proxy.safeAreaInsets
             let fit = Fit(size: CGSize(width: proxy.size.width, height: proxy.size.height + insets.top + insets.bottom), top: insets.top)
             ZStack(alignment: .topLeading) {
+                PeekView(peek: show.peek, fit: fit)
                 GroundView(fit: fit)
+                FingersView(peek: show.peek, fit: fit)
                 PictureView(show: show, fit: fit)
                 TargetsView(show: show, fit: fit)
                 FingerView(show: show, fit: fit)
             }
+            // Everything on it jumps when he lands.
+            .offset(y: fit(show.thud))
             .frame(width: fit.size.width, height: fit.size.height, alignment: .topLeading)
             .offset(y: -insets.top)
         }
@@ -62,7 +66,7 @@ private struct PictureView: View {
     var body: some View {
         let frame = show.frame
         ZStack(alignment: .topLeading) {
-            if frame.home[0] > 0 || frame.home[5] > 0 { HomeView(frame: frame, fit: fit) }
+            if frame.home[0] > 0 || frame.home[5] > 0 || frame.heading.show > 0 { HomeView(frame: frame, fit: fit) }
             BillView(frame: frame, fit: fit)
             JoshView(frame: frame, fit: fit)
                 .frame(width: fit.size.width, height: fit.size.height)
@@ -83,7 +87,22 @@ private struct TargetsView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if show.place == .home { list } else { josh }
+            if show.place == .home { list }
+            if show.place == .home || show.place == .ending { action }
+            if show.place != .home, show.place != .ending || show.bill[6] > 0 {
+                Group { josh }.allowsHitTesting(show.place != .ending)
+            }
+            if show.place == .ending {
+                // Seen it before: a tap goes on to the list.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { show.skip() }
+                    .accessibilityElement()
+                    .accessibilityLabel("Josh is on his way")
+                    .accessibilityHint("Double tap to go on to the list")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { show.skip() }
+            }
         }
         .frame(width: fit.size.width, height: fit.size.height, alignment: .topLeading)
         .onChange(of: isPulling) { _, isPulling in
@@ -121,12 +140,16 @@ private struct TargetsView: View {
                     .at(20, y, fit)
             }
         }
-        if show.isSettled {
-            Button(action: show.lend) { label("Lend Josh $\(Item.total) again", width: 221, height: 48, isLoud: false) }
-                .buttonStyle(Pressed())
-                .opacity(show.list)
-                .at(86, 740 + (1 - show.list) * 10, fit)
+    }
+
+    /// The button at the bottom of the list, where the other screen's are.
+    private var action: some View {
+        Button(action: show.isSettled ? show.lend : show.open) {
+            label(show.isSettled ? "Lend Josh $\(Item.total) again" : "Go and get him", width: 353, height: 50, isLoud: !show.isSettled)
         }
+        .buttonStyle(Pressed())
+        .opacity(show.list)
+        .at(20, 770 + (1 - show.list) * 24, fit)
     }
 
     // MARK: Josh
@@ -160,7 +183,7 @@ private struct TargetsView: View {
         .opacity(show.bill[4])
         .at(13, 55, fit)
 
-        MoreMenu(owed: show.owed, isSettled: show.isSettled, scale: fit.scale, markPaid: show.markPaid)
+        MoreMenu(owed: show.owed, isSettled: show.isSettled, isQuiet: show.isQuiet, scale: fit.scale, markPaid: show.markPaid, hush: show.hush)
             .equatable()
             .scaleEffect(0.9 + 0.1 * show.bill[5])
             .opacity(show.bill[5])
@@ -191,7 +214,7 @@ private struct TargetsView: View {
                 .at(178, up, fit)
         }
         if new > 0 {
-            Button(action: show.leave) { label("Let him go", width: 353, height: 50, isLoud: true) }
+            Button(action: show.letGo) { label(show.goodbye, width: 353, height: 50, isLoud: true) }
                 .buttonStyle(Pressed())
                 .scaleEffect(0.97 + 0.03 * new)
                 .opacity(show.bill[6] * new)
@@ -224,11 +247,11 @@ private struct TargetsView: View {
 
 /// Kept apart, and only drawn again when what he owes changes, or it would shut while it's open.
 private struct MoreMenu: View, Equatable {
-    let owed: Int, isSettled: Bool, scale: CGFloat
-    let markPaid: () -> Void
+    let owed: Int, isSettled: Bool, isQuiet: Bool, scale: CGFloat
+    let markPaid: () -> Void, hush: () -> Void
 
     nonisolated static func == (a: MoreMenu, b: MoreMenu) -> Bool {
-        a.owed == b.owed && a.isSettled == b.isSettled && a.scale == b.scale
+        a.owed == b.owed && a.isSettled == b.isSettled && a.isQuiet == b.isQuiet && a.scale == b.scale
     }
 
     var body: some View {
@@ -239,6 +262,8 @@ private struct MoreMenu: View, Equatable {
                 ShareLink(item: "You owe me $\(owed). I know where you hang out.") { Label("Send Josh the bill", systemImage: "square.and.arrow.up") }
                 Button(action: markPaid) { Label("Mark as paid", systemImage: "checkmark") }
             }
+            Divider()
+            Button(action: hush) { Label(isQuiet ? "Turn sound on" : "Turn sound off", systemImage: isQuiet ? "speaker.wave.2" : "speaker.slash") }
         } label: {
             ZStack {
                 InkBox(fill: Paint.page, line: 2.4 * scale)

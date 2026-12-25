@@ -2,11 +2,11 @@ import Foundation
 
 /// The recording's script: once, for the app and for the preview.
 enum Demo {
-    static let length = 21.0
+    static let length = 27.0
 
-    private enum Act { case open, grab, release, go, lend }
-    private static let script: [(time: Double, act: Act)] = [(1.7, .open), (5.0, .grab), (14.3, .release), (16.1, .go), (18.9, .lend)]
-    private static let shakes: [(start: Double, item: Item)] = [(5.25, .ticket), (8.2, .pizza), (11.3, .taxi)]
+    private enum Act { case open, grab, release, letGo, lend }
+    private static let script: [(time: Double, act: Act)] = [(3.1, .open), (6.3, .grab), (15.6, .release), (17.3, .letGo), (25.2, .lend)]
+    private static let shakes: [(start: Double, item: Item)] = [(6.55, .ticket), (9.5, .pizza), (12.6, .taxi)]
 
     /// Plays on from where the stage is.
     static func play(_ stage: inout Stage, to end: Double) {
@@ -17,7 +17,7 @@ enum Demo {
                 case .open: stage.open()
                 case .grab: stage.grab()
                 case .release: stage.release()
-                case .go: stage.leave()
+                case .letGo: stage.letGo()
                 case .lend: stage.lend()
                 }
             }
@@ -42,8 +42,8 @@ enum Demo {
             guard from > 0, to > 0 else { return nil }
             return Touch(place: Vec(x, y), press: smooth((time - moment + 0.1) / 0.1) * (1 - smooth((time - moment - 0.06) / 0.12)), opacity: min(smooth(from / 0.2), smooth(to / 0.18)))
         }
-        if let touch = tap(210, 271, at: 1.7) ?? tap(196.5, 797, at: 16.1) ?? tap(196.5, 764, at: 18.9) { return touch }
-        guard time > 4.6, time < 14.6 else { return nil }
-        return Touch(place: fist + Vec(6, 26), press: smooth((time - 4.92) / 0.1) * (1 - smooth((time - 14.24) / 0.1)), opacity: min(smooth((time - 4.6) / 0.25), 1 - smooth((time - 14.32) / 0.22)))
+        if let touch = tap(196.5, 797, at: 3.1) ?? tap(196.5, 797, at: 17.3) ?? tap(196.5, 797, at: 25.2) { return touch }
+        guard time > 5.9, time < 15.9 else { return nil }
+        return Touch(place: fist + Vec(6, 26), press: smooth((time - 6.22) / 0.1) * (1 - smooth((time - 15.54) / 0.1)), opacity: min(smooth((time - 5.9) / 0.25), 1 - smooth((time - 15.62) / 0.22)))
     }
 }

@@ -11,9 +11,10 @@ In a real app a shake sends a reminder, and things fall when he pays.
 ## Where it stands
 
 - **The app is built** (`CoughUp/`, read README.md), from the clip the user liked. They asked for two things on top: an entrance, and that it feels like an actual app ("back button or anything ux wise"). So there's a list to go back to, a "…" menu, two buttons and messages.
-- **It hasn't been built in Xcode yet**, only checked here. Say so until the user has run it.
+- The user has run the first version in the simulator, and it looked as the preview does. **What's been added since hasn't been built in Xcode yet**: the ending, the sound, and Josh behind the ground.
+- They circled the bottom of the list ("can we improve that part a bit"): it was one small line on the pink. Now Josh hides behind the ground, the line fills the width, and there's a button where the other screen's are.
 - `design/still-01/still.png` is the first picture, `design/clip-01/shake.mp4` the clip.
-- Not made: the ending where he's let go, lands on the pile and gets up. It needs new drawings: give the price first. For now "Let him go" pulls him back up. No sound either.
+- The ending took two new pictures, 130 credits, which they agreed to ("Drawings only"). They chose not to spend credits on sound, so it's made in code. **Nobody's listened to it here**: `tools/sound/look.py` only measures it. Ask how it sounds.
 
 ## How the app is built
 
@@ -21,6 +22,8 @@ In a real app a shake sends a reminder, and things fall when he pays.
 - The demo's script is `Demo.swift`, once, for the app and the preview.
 - `Show` hands the buttons only what they need, not the whole frame: a menu that's drawn again 120 times a second shuts.
 - `@Observable` takes one variable per line.
+- What plays when is in `Noise.swift`, and again in `tools/sound/track.py` for the demo.
+- A limb that lets go of another has to stop following it: the hand's fingers were stretched after his leg until `Josh.hand` cut them loose.
 - Every control does something. Don't add one that doesn't.
 - References used for the app's parts: Chime ("Remind", then "Reminder sent"), Splitwise ("settled up"), Monzo (round back button).
 

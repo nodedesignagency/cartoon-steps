@@ -49,7 +49,7 @@ struct BillView: View {
     }
 }
 
-/// What he's whistling, and what the app has to say.
+/// What he's whistling, the dust he makes, and what the app has to say.
 struct SayingsView: View {
     let frame: Frame, fit: Fit
 
@@ -61,6 +61,18 @@ struct SayingsView: View {
                     .scaleEffect(note.size)
                     .opacity(note.opacity)
                     .at(note.place.x - 11, note.place.y - 13, fit)
+            }
+            ForEach(Array(frame.puffs.enumerated()), id: \.offset) { _, puff in
+                let wide = fit(puff.size * 2), isSmall = puff.size < 15
+                ZStack {
+                    Cloud().fill(Paint.page)
+                    Cloud().inked(fit(isSmall ? 1.7 : 2.4))
+                    if !isSmall { Curl().inked(fit(1.8)) }
+                }
+                .frame(width: wide, height: wide)
+                .rotationEffect(.degrees(puff.turn))
+                .opacity(puff.opacity)
+                .at(puff.place.x - puff.size, puff.place.y - puff.size, fit)
             }
             if frame.message.show > 0 {
                 HStack(spacing: fit(7)) {

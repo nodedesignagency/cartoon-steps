@@ -5,14 +5,6 @@ import Foundation
 /// It's a line of springs, each with a limit, so he always comes to rest. Two others were tried first. Joints that
 /// throw the next one gained energy and flailed for ever, and loose rope made him a rag.
 struct Josh {
-    struct Joint: Equatable, Codable {
-        /// Where it turns now, how far it's turned since he was drawn, and how far it's stretched.
-        var root = Vec(0, 0), turn = 0.0, stretch = 1.0
-        fileprivate var raw = 0.0, speed = 0.0, give = 0.0
-
-        enum CodingKeys: CodingKey { case root, turn, stretch }
-    }
-
     /// What has hold of the fist.
     enum Hold: Equatable {
         /// Up out of sight.
@@ -25,27 +17,20 @@ struct Josh {
         case rising
     }
 
-    private struct Way {
-        /// How fast it answers, how soon it stops, how much of the limb above it takes on.
-        let pace: Double, drag: Double, follow: Double
-        /// How far a jolt across and a jolt down throw it, and how far it can go.
-        let across: Double, down: Double, limit: Double
-    }
-
     private static let ways: [Limb: Way] = [
-        .shin: Way(pace: 10, drag: 0.32, follow: 0, across: 0.0040, down: 0, limit: 0.6),
-        .thigh: Way(pace: 23, drag: 0.48, follow: 0.95, across: 0.0011, down: 0, limit: 0.6),
-        .hips: Way(pace: 23, drag: 0.48, follow: 0.95, across: 0.0004, down: 0, limit: 0.6),
-        .belly: Way(pace: 19, drag: 0.46, follow: 0.95, across: 0, down: 0, limit: 0.62),
-        .chest: Way(pace: 19, drag: 0.44, follow: 0.95, across: 0, down: 0, limit: 0.66),
-        .head: Way(pace: 14, drag: 0.34, follow: 0.95, across: 0, down: 0.0004, limit: 0.8),
-        .hair: Way(pace: 11.5, drag: 0.24, follow: 1, across: 0, down: 0.0009, limit: 1.15),
-        .thigh2: Way(pace: 15, drag: 0.24, follow: 1, across: 0.0006, down: 0.0016, limit: 0.5),
-        .shin2: Way(pace: 13, drag: 0.20, follow: 1, across: 0, down: -0.0016, limit: 0.7),
-        .foot: Way(pace: 17, drag: 0.18, follow: 1, across: 0, down: 0.0012, limit: 0.7),
-        .upperL: Way(pace: 13, drag: 0.27, follow: 0.95, across: 0, down: 0.0007, limit: 0.85),
-        .foreL: Way(pace: 13.5, drag: 0.23, follow: 1, across: 0, down: -0.0006, limit: 1.05),
-        .handL: Way(pace: 14, drag: 0.20, follow: 1, across: 0, down: 0.0009, limit: 1.2),
+        .shin: Way(10, 0.32, follow: 0, across: 0.0040, down: 0, limit: 0.6),
+        .thigh: Way(23, 0.48, follow: 0.95, across: 0.0011, down: 0, limit: 0.6),
+        .hips: Way(23, 0.48, follow: 0.95, across: 0.0004, down: 0, limit: 0.6),
+        .belly: Way(19, 0.46, follow: 0.95, across: 0, down: 0, limit: 0.62),
+        .chest: Way(19, 0.44, follow: 0.95, across: 0, down: 0, limit: 0.66),
+        .head: Way(14, 0.34, follow: 0.95, across: 0, down: 0.0004, limit: 0.8),
+        .hair: Way(11.5, 0.24, follow: 1, across: 0, down: 0.0009, limit: 1.15),
+        .thigh2: Way(15, 0.24, follow: 1, across: 0.0006, down: 0.0016, limit: 0.5),
+        .shin2: Way(13, 0.20, follow: 1, across: 0, down: -0.0016, limit: 0.7),
+        .foot: Way(17, 0.18, follow: 1, across: 0, down: 0.0012, limit: 0.7),
+        .upperL: Way(13, 0.27, follow: 0.95, across: 0, down: 0.0007, limit: 0.85),
+        .foreL: Way(13.5, 0.23, follow: 1, across: 0, down: -0.0006, limit: 1.05),
+        .handL: Way(14, 0.20, follow: 1, across: 0, down: 0.0009, limit: 1.2),
     ]
 
     /// How far up he has to be to be out of sight.
@@ -63,10 +48,44 @@ struct Josh {
     private var swing = 0.0, swingSpeed = 0.0
     private var wrist = bones[Limb.handR.rawValue].from, wristSpeed = Vec(0, 0), pocketBefore: Vec?
     private var isGripping = true
+    /// Once he's let go: where his ankle is, and how fast he's falling.
+    private var dropped: (ankle: Vec, speed: Double)?, isDown = false
 
     subscript(limb: Limb) -> Joint { joints[limb.rawValue] }
 
     var fist: Vec { bones[Limb.fist.rawValue].from + pull }
+    var isDropped: Bool { dropped != nil }
+
+    /// The hand opens. It keeps the shoe.
+    mutating func drop() {
+        guard dropped == nil else { return }
+        dropped = (self[.shin].root, max(0, speed.y))
+    }
+
+    /// His head's on the ground.
+    mutating func stop() { isDown = true }
+
+    /// His own joints once he's fallen out of the hand: his foot goes with his shin, not with the fist.
+    var fallen: [Joint] {
+        joined([.arm, .fist], to: .shin)
+    }
+
+    /// The hand, once he's fallen out of it: nothing of it goes with him.
+    var hand: [Joint] {
+        joined(Limb.allCases.filter { $0 != .arm && $0 != .fist }, to: .fist)
+    }
+
+    /// All his joints, with some of them going wherever another one goes.
+    private func joined(_ limbs: [Limb], to other: Limb) -> [Joint] {
+        var all = joints
+        let joint = self[other], from = bones[other.rawValue].from
+        for limb in limbs {
+            all[limb.rawValue] = Joint(root: joint.root + (bones[limb.rawValue].from - from).turned(by: joint.turn))
+            all[limb.rawValue].turn = joint.turn
+        }
+        return all
+    }
+
     var crown: Vec { place(bones[Limb.head.rawValue].to, on: .head) }
 
     /// Where a point he was drawn with is now, if it goes with `limb`.
@@ -89,25 +108,28 @@ struct Josh {
         jolt += (felt - jolt) * 0.3
         before = speed
         // Being caught is a far bigger jolt than any shake.
-        let hit = Vec(clamp(jolt.x, -16000, 16000), clamp(jolt.y, -15000, 15000))
+        var hit = Vec(clamp(jolt.x, -16000, 16000), clamp(jolt.y, -15000, 15000))
         reach(dt)
+        if let fall = dropped {
+            // Nothing's holding him, so nothing the hand does gets to him.
+            hit = Vec(0, 0)
+            if !isDown {
+                let speed = fall.speed + 4200 * dt
+                dropped = (fall.ankle + Vec(0, speed * dt), speed)
+            }
+        }
 
         swingSpeed += (0.0009 * hit.x - 22.09 * swing - 1.41 * swingSpeed) * dt
         swing += swingSpeed * dt
 
         for index in 2..<bones.count {
             let bone = bones[index], above = bone.parent!
-            joints[index].root = place(bone.from, on: above)
+            joints[index].root = index == 2 ? dropped?.ankle ?? place(bone.from, on: above) : place(bone.from, on: above)
             guard let way = Self.ways[bone.limb] else { continue }
-            var joint = joints[index]
             let breath = 0.017 * sin(time * 2.05 - Double(index) * 0.33) * sway * (index == 2 ? 1 : 0.35)
             let wanted = (index == 2 ? swing : way.follow * joints[above.rawValue].turn) + breath
-            let draw: Double = way.pace * way.pace * (wanted - joint.raw)
-            let brake: Double = 2 * way.drag * way.pace * joint.speed
-            let thrown: Double = way.across * hit.x + way.down * hit.y
-            joint.speed += (draw - brake + thrown) * dt
-            joint.raw += joint.speed * dt
-            joint.turn = way.limit * tanh(joint.raw / way.limit)
+            var joint = joints[index]
+            way.pull(&joint, to: wanted, jolt: hit, dt)
             // He's rubber: a jolt along him stretches him.
             let pulled: Double = 520 * (1 - joint.stretch) - 12 * joint.give - 0.0021 * hit.y
             joint.give += pulled * dt
@@ -158,7 +180,7 @@ struct Josh {
         joints[0].turn = atan2(way.y, way.x) - atan2(whole.y, whole.x)
         joints[0].stretch = (long + 88) / whole.length
 
-        let lean = self[.shin].turn * 0.34 + joints[0].turn * 0.5
+        let lean = (isDropped ? 0 : self[.shin].turn * 0.34) + joints[0].turn * 0.5
         let draw: Double = (lean - joints[1].turn) * 900
         joints[1].speed += (draw - joints[1].speed * 50) * dt
         joints[1].turn += joints[1].speed * dt

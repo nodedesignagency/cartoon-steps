@@ -27,7 +27,10 @@ struct Fall {
 
     let kind: Kind, start: Double
     var hasLanded = false
-    private let from: Vec, turned: Double, plan: Throw, turns: Double
+    /// It's on its way for the second time: he's landed in the pile.
+    var isKicked = false
+    let plan: Throw
+    private let from: Vec, turned: Double, turns: Double
     private let across: Double, air: Double, hop: Double, first: Double, second: Double
 
     init(_ kind: Kind, from: Vec, turned: Double, at time: Double, _ plan: Throw) {

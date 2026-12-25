@@ -14,7 +14,7 @@ final class Hands {
 
     func feel(_ beat: Stage.Beat) {
         switch beat {
-        case .tap: light.impactOccurred(intensity: 0.6)
+        case .tap, .lend: light.impactOccurred(intensity: 0.6)
         // The arm runs out, with all of him on the end of it.
         case .caught: heavy.impactOccurred()
         case .grab: soft.impactOccurred(intensity: 0.7)
@@ -25,6 +25,13 @@ final class Hands {
         case .land(.taxi): heavy.impactOccurred()
         case .coin: light.impactOccurred(intensity: 0.3)
         case .done: rigid.impactOccurred(intensity: 0.8)
+        case .letGo: light.impactOccurred(intensity: 0.7)
+        // All of him, on his head.
+        case .crash: heavy.impactOccurred()
+        case .up: soft.impactOccurred(intensity: 0.8)
+        case .brush: light.impactOccurred(intensity: 0.35)
+        case .hop: rigid.impactOccurred(intensity: 0.55)
+        case .fall, .whistle: break
         }
     }
 }
