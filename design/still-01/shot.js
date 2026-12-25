@@ -1,0 +1,7 @@
+// node shot.js            both moments, side by side, as still.png
+// node shot.js one rest pink out.png   one screen, for looking at
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const d=__dirname+'/',b=await chromium.launch({args:['--allow-file-access-from-files']});
+const shot=async(m,g,f,s)=>{const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:s});p.on('pageerror',e=>console.log(e.message));await p.goto(`file://${d}still.html?m=${m}&g=${g}`);await p.evaluate(()=>document.fonts.ready);await p.evaluate(()=>Promise.all([...document.images].map(x=>x.decode().catch(()=>{}))));await p.waitForTimeout(400);await p.screenshot({path:f});await p.close()};
+if(process.argv[2]=='one')await shot(process.argv[3],process.argv[4],process.argv[5],2);
+else{const g=process.argv[2]||'pink',fs2=[];for(const m of ['rest','shake']){const f=d+`build/${m}.png`;await shot(m,g,f,4);fs2.push(f)}
+const q=await b.newPage({viewport:{width:1080,height:1000},deviceScaleFactor:2});await q.setContent('<style>body{margin:0;height:1000px;background:#dcd8f0;display:flex;align-items:center;justify-content:center;gap:70px}img{width:393px;border-radius:55px;box-shadow:0 0 0 10px #17151a}</style>'+fs2.map(f=>`<img src="data:image/png;base64,${fs.readFileSync(f).toString('base64')}">`).join(''));await q.waitForTimeout(500);await q.screenshot({path:d+'still.png'})}await b.close()})()
