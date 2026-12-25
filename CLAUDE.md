@@ -10,10 +10,38 @@ In a real app a shake sends a reminder, and things fall when he pays.
 
 ## Where it stands
 
-- `design/still-01/still.png` is the first picture: hanging, and mid-shake. The user answered it with "Make it move".
-- `design/clip-01/shake.mp4` is the shake, 12 seconds, made from the same drawing. **Waiting for a yes.** No app code yet.
-- After that: build it in SwiftUI. The ending, where he's let go, lands and gets up, needs new drawings: give the price first.
-- The arm reaches out of the Dynamic Island. "Let him off" forgives the debt.
+- **The app is built** (`CoughUp/`, read README.md), from the clip the user liked. They asked for two things on top: an entrance, and that it feels like an actual app ("back button or anything ux wise"). So there's a list to go back to, a "…" menu, two buttons and messages.
+- **It hasn't been built in Xcode yet**, only checked here. Say so until the user has run it.
+- `design/still-01/still.png` is the first picture, `design/clip-01/shake.mp4` the clip.
+- Not made: the ending where he's let go, lands on the pile and gets up. It needs new drawings: give the price first. For now "Let him go" pulls him back up. No sound either.
+
+## How the app is built
+
+- The engine decides everything and the views only draw a `Frame`. `tools/preview/preview.html` draws the same frames, so a change to how something looks goes in both, and `Art.metal` has its twin there in GLSL. How it moves goes in the engine only.
+- The demo's script is `Demo.swift`, once, for the app and the preview.
+- `Show` hands the buttons only what they need, not the whole frame: a menu that's drawn again 120 times a second shuts.
+- `@Observable` takes one variable per line.
+- Every control does something. Don't add one that doesn't.
+- References used for the app's parts: Chime ("Remind", then "Reminder sent"), Splitwise ("settled up"), Monzo (round back button).
+
+## Checking
+
+There is no Xcode in a cloud session. Install Swift once:
+
+```bash
+mkdir -p /opt/swift && curl -sS https://download.swift.org/swift-6.2.1-release/ubuntu2404/swift-6.2.1-RELEASE/swift-6.2.1-RELEASE-ubuntu24.04.tar.gz | tar xz -C /opt/swift --strip-components=1
+```
+
+Then, before pushing:
+
+```bash
+export SWIFTC=/opt/swift/usr/bin/swiftc
+tools/check/run.sh                  # the views against stand-ins, the shader as C++
+tools/preview/run.sh 2.2 9.75       # the engine's checks, then those moments as build/look.png
+tools/preview/run.sh                # previews/demo.mp4, about two minutes: run it in the background
+```
+
+`CALM=1` draws Reduce Motion. Never run two previews at once: they share `build/frames.json`. Look at the frames before showing anything.
 
 ## Rules
 

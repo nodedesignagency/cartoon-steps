@@ -1,0 +1,42 @@
+// A stand-in for Metal's own header, so Art.metal can be compiled as C++ where there's no Xcode. See run.sh.
+#pragma once
+#include <cmath>
+typedef unsigned int uint;
+#define vertex
+#define fragment
+#define constant const
+#define device
+#define discard_fragment() return float4(0.0f)
+namespace metal {
+struct float2 { float x, y; float2() : x(0), y(0) {} explicit float2(float a) : x(a), y(a) {} float2(float a, float b) : x(a), y(b) {} float2 yx() const { return float2(y, x); } };
+inline float2 operator+(float2 a, float2 b) { return float2(a.x + b.x, a.y + b.y); }
+inline float2 operator-(float2 a, float2 b) { return float2(a.x - b.x, a.y - b.y); }
+inline float2 operator*(float2 a, float2 b) { return float2(a.x * b.x, a.y * b.y); }
+inline float2 operator/(float2 a, float2 b) { return float2(a.x / b.x, a.y / b.y); }
+inline float2 operator+(float2 a, float b) { return a + float2(b); }
+inline float2 operator-(float2 a, float b) { return a - float2(b); }
+inline float2 operator-(float a, float2 b) { return float2(a) - b; }
+inline float2 operator*(float2 a, float b) { return a * float2(b); }
+inline float2 operator*(float a, float2 b) { return b * a; }
+inline float2 operator/(float2 a, float b) { return a / float2(b); }
+template <class T> inline float2 &operator+=(float2 &a, T b) { a = a + b; return a; }
+inline float2 &operator/=(float2 &a, float b) { a = a / b; return a; }
+struct float4 { float x, y, z, w; float4() : x(0), y(0), z(0), w(0) {} explicit float4(float a) : x(a), y(a), z(a), w(a) {} float4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
+    float operator[](int i) const { return (&x)[i]; } float2 xy() const { return float2(x, y); } float2 zw() const { return float2(z, w); } };
+inline float4 operator*(float4 a, float b) { return float4(a.x * b, a.y * b, a.z * b, a.w * b); }
+struct packed_float2 { float x, y; explicit operator float2() const { return float2(x, y); } };
+struct packed_float4 { float x, y, z, w; explicit operator float4() const { return float4(x, y, z, w); } };
+inline float dot(float2 a, float2 b) { return a.x * b.x + a.y * b.y; }
+inline float length(float2 a) { return sqrtf(dot(a, a)); }
+inline float cos(float a) { return cosf(a); }
+inline float sin(float a) { return sinf(a); }
+inline float floor(float a) { return floorf(a); }
+inline float fract(float a) { return a - floorf(a); }
+inline float mix(float a, float b, float t) { return a + (b - a) * t; }
+inline float2 floor(float2 a) { return float2(floorf(a.x), floorf(a.y)); }
+inline float2 fract(float2 a) { return float2(fract(a.x), fract(a.y)); }
+enum class filter { linear }; enum class mip_filter { linear }; enum class address { clamp_to_edge };
+struct max_anisotropy { int n; constexpr max_anisotropy(int n) : n(n) {} };
+struct sampler { template <class... A> constexpr sampler(A...) {} };
+template <class T> struct texture2d { float4 sample(sampler, float2) const { return float4(1.0f); } };
+}
